@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin — Kudos Moderation</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; color: #1a202c; }
+    nav { background: #742a2a; color: white; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+    nav h1 { font-size: 1.2rem; }
+    nav a { color: white; text-decoration: none; font-size: 0.85rem; margin-right: 16px; }
+    nav button { background: white; color: #742a2a; border: none; padding: 6px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .container { max-width: 1100px; margin: 32px auto; padding: 0 16px; }
+    h2 { margin-bottom: 16px; color: #742a2a; }
+    table { width: 100%; border-collapse: collapse; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    th { background: #742a2a; color: white; padding: 12px 14px; text-align: left; font-size: 0.85rem; }
+    td { padding: 12px 14px; border-bottom: 1px solid #e2e8f0; font-size: 0.88rem; vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tr.hidden-row { background: #fff5f5; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; }
+    .badge.visible { background: #c6f6d5; color: #276749; }
+    .badge.hidden { background: #fed7d7; color: #c53030; }
+    .btn { padding: 5px 12px; border: none; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 600; margin-right: 4px; }
+    .btn.hide { background: #fefcbf; color: #744210; }
+    .btn.show { background: #c6f6d5; color: #276749; }
+    .btn.delete { background: #fed7d7; color: #c53030; }
+    .btn:hover { opacity: 0.85; }
+    .pagination { display: flex; justify-content: center; gap: 8px; margin-top: 20px; }
+    .pagination button { padding: 6px 14px; border: 1px solid #cbd5e0; border-radius: 6px; background: white; cursor: pointer; }
+    .pagination button.active { background: #742a2a; color: white; }
+    .alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 0.9rem; }
+    .alert.success { background: #c6f6d5; color: #276749; }
+    .alert.error { background: #fed7d7; color: #c53030; }
+    #not-admin { text-align: center; padding: 80px; color: #c53030; font-size: 1.2rem; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <h1>🛡️ Admin — Kudos Moderation</h1>
+  <div>
+    <a href="/">← Back to Feed</a>
+    <button onclick="doLogout()">Sign Out</button>
+  </div>
+</nav>
+
+<div class="container">
+  <div id="not-admin" style="display:none">⛔ Access Denied — Admins only.</div>
+  <div id="admin-panel" style="display:none">
+    <h2>All Kudos</h2>
+    <div id="alert"></div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>Sender</th><th>Recipient</th><th>Message</th>
+          <th>Status</th><th>Submitted</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="kudos-tbody"></tbody>
+    </table>
+    <div class="pagination" id="pagination"></div>
+  </div>
+</div>
+
+<script>
+  let currentPage = 1;
+
+  async function init() {
+    const res = await fetch("/api/auth/me");
+    if (!res.ok) { location.href = "/"; return; }
+    const user = await res.json();
+    if (!user.is_admin) {
+      document.getElementById("not-admin").style.display = "block";
+      return;
+    }
+    document.getElementById("admin-panel").style.display = "block";
+    loadKudos(1);
+  }
+
+  async function loadKudos(page) {
+    currentPage = page;
+    const res = await fetch(`/api/admin/kudos?page=${page}`);
+    const data = await res.json();
+    const tbody = document.getElementById("kudos-tbody");
+
+    tbody.innerHTML = data.kudos.map(k => `
+      <tr class="${k.is_visible ? '' : 'hidden-row'}">
+        <td>${k.id}</td>
+        <td>${k.sender}</td>
+        <td>${k.recipient}</td>
+        <td>${escapeHtml(k.message)}<br>
+          ${k.reason_for_moderation ? `<small style="color:#a0aec0">Reason: ${escapeHtml(k.reason_for_moderation)}</small>` : ''}
+        </td>
+        <td><span class="badge ${k.is_visible ? 'visible' : 'hidden'}">${k.is_visible ? 'Visible' : 'Hidden'}</span></td>
+        <td style="white-space:nowrap">${new Date(k.created_at + "Z").toLocaleString()}</td>
+        <td style="white-space:nowrap">
+          ${k.is_visible
+            ? `<button class="btn hide" onclick="moderate(${k.id}, false)">Hide</button>`
+            : `<button class="btn show" onclick="moderate(${k.id}, true)">Unhide</button>`
+          }
+          <button class="btn delete" onclick="deleteKudos(${k.id})">Delete</button>
+        </td>
+      </tr>
+    `).join("");
+
+    const pages = document.getElementById("pagination");
+    pages.innerHTML = "";
+    for (let i = 1; i <= data.pages; i++) {
+      pages.innerHTML += `<button class="${i === page ? 'active' : ''}" onclick="loadKudos(${i})">${i}</button>`;
+    }
+  }
+
+  async function moderate(id, is_visible) {
+    let reason = "";
+    if (!is_visible) {
+      reason = prompt("Optional: reason for hiding this kudos?") || "";
+    }
+    const res = await fetch(`/api/admin/kudos/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_visible, reason_for_moderation: reason })
+    });
+    if (res.ok) {
+      showAlert(`Kudos #${id} ${is_visible ? "unhidden" : "hidden"}.`, "success");
+      loadKudos(currentPage);
+    } else {
+      const d = await res.json();
+      showAlert(d.error, "error");
+    }
+  }
+
+  async function deleteKudos(id) {
+    if (!confirm(`Permanently delete kudos #${id}? This cannot be undone.`)) return;
+    const res = await fetch(`/api/admin/kudos/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      showAlert(`Kudos #${id} permanently deleted.`, "success");
+      loadKudos(currentPage);
+    } else {
+      const d = await res.json();
+      showAlert(d.error, "error");
+    }
+  }
+
+  async function doLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    location.href = "/";
+  }
+
+  function showAlert(msg, type) {
+    const el = document.getElementById("alert");
+    el.innerHTML = `<div class="alert ${type}">${msg}</div>`;
+    setTimeout(() => el.innerHTML = "", 4000);
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+
+  init();
+</script>
+</body>
+</html>

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Kudos — Datacom</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; color: #1a202c; }
+
+    /* NAV */
+    nav { background: #2b6cb0; color: white; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+    nav h1 { font-size: 1.3rem; }
+    nav button { background: white; color: #2b6cb0; border: none; padding: 6px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+
+    /* LAYOUT */
+    .container { max-width: 860px; margin: 32px auto; padding: 0 16px; }
+    .grid { display: grid; grid-template-columns: 1fr 1.6fr; gap: 24px; }
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+
+    /* CARDS */
+    .card { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .card h2 { font-size: 1.1rem; color: #2b6cb0; margin-bottom: 18px; }
+
+    /* FORM */
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #4a5568; }
+    select, textarea { width: 100%; padding: 10px; border: 1.5px solid #cbd5e0; border-radius: 8px; font-size: 0.95rem; margin-bottom: 14px; font-family: inherit; }
+    select:focus, textarea:focus { outline: none; border-color: #2b6cb0; }
+    textarea { resize: vertical; min-height: 100px; }
+    .char-count { font-size: 0.78rem; color: #718096; text-align: right; margin-top: -10px; margin-bottom: 14px; }
+    .char-count.over { color: #e53e3e; }
+    button.primary { width: 100%; background: #2b6cb0; color: white; border: none; padding: 12px; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; }
+    button.primary:hover { background: #2c5282; }
+    button.primary:disabled { background: #a0aec0; cursor: not-allowed; }
+
+    /* FEED */
+    .kudos-card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+    .kudos-card .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .kudos-card .names { font-weight: 700; font-size: 0.95rem; }
+    .kudos-card .names span { color: #2b6cb0; }
+    .kudos-card .time { font-size: 0.75rem; color: #a0aec0; }
+    .kudos-card .message { font-size: 0.9rem; color: #4a5568; line-height: 1.5; }
+    .emoji { font-size: 1.4rem; margin-right: 6px; }
+
+    /* PAGINATION */
+    .pagination { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+    .pagination button { padding: 6px 14px; border: 1px solid #cbd5e0; border-radius: 6px; background: white; cursor: pointer; }
+    .pagination button.active { background: #2b6cb0; color: white; border-color: #2b6cb0; }
+
+    /* ALERTS */
+    .alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 0.9rem; }
+    .alert.success { background: #c6f6d5; color: #276749; }
+    .alert.error { background: #fed7d7; color: #c53030; }
+
+    /* LOGIN */
+    #login-screen { max-width: 400px; margin: 80px auto; padding: 0 16px; }
+    #login-screen .card { text-align: center; }
+    #login-screen h2 { margin-bottom: 24px; color: #2b6cb0; font-size: 1.5rem; }
+    #login-screen input { width: 100%; padding: 10px; border: 1.5px solid #cbd5e0; border-radius: 8px; font-size: 0.95rem; margin-bottom: 14px; }
+    .demo-hint { margin-top: 16px; font-size: 0.8rem; color: #718096; background: #f7fafc; padding: 10px; border-radius: 6px; text-align: left; }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="login-screen">
+  <div class="card">
+    <h2>👏 Kudos Portal</h2>
+    <div id="login-alert"></div>
+    <label>Username</label>
+    <input type="text" id="username" placeholder="e.g. alice" />
+    <label>Password</label>
+    <input type="password" id="password" placeholder="password" />
+    <button class="primary" onclick="doLogin()">Sign In</button>
+    <div class="demo-hint">
+      <strong>Demo accounts:</strong><br>
+      alice / password123 &nbsp;|&nbsp; bob / password123<br>
+      admin / admin123 (admin access)
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" style="display:none">
+  <nav>
+    <h1>👏 Kudos Portal</h1>
+    <div>
+      <span id="nav-username" style="margin-right:16px; font-size:0.9rem;"></span>
+      <button onclick="doLogout()">Sign Out</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div id="app-alert"></div>
+    <div class="grid">
+      <!-- FORM -->
+      <div class="card">
+        <h2>Give Kudos 🎉</h2>
+        <label>Recipient</label>
+        <select id="recipient-select">
+          <option value="">— Select a colleague —</option>
+        </select>
+        <label>Message</label>
+        <textarea id="message-input" maxlength="500" placeholder="Write your message of appreciation..." oninput="updateCharCount()"></textarea>
+        <div class="char-count" id="char-count">0 / 500</div>
+        <button class="primary" onclick="submitKudos()">Send Kudos 👏</button>
+      </div>
+
+      <!-- FEED -->
+      <div class="card">
+        <h2>Recent Kudos Feed 📣</h2>
+        <div id="feed-container">Loading...</div>
+        <div class="pagination" id="pagination"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let currentUser = null;
+  let currentPage = 1;
+
+  // ── AUTH ──────────────────────────────────────────────────────────────────
+
+  async function doLogin() {
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value;
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      document.getElementById("login-alert").innerHTML =
+        `<div class="alert error">${data.error}</div>`;
+      return;
+    }
+    currentUser = data;
+    document.getElementById("login-screen").style.display = "none";
+    document.getElementById("app").style.display = "block";
+    document.getElementById("nav-username").textContent = `Hi, ${data.username}!`;
+    if (data.is_admin) {
+      document.getElementById("nav-username").innerHTML +=
+        ` &nbsp;<a href="/admin" style="color:white;font-size:0.8rem;">[Admin Panel]</a>`;
+    }
+    loadUsers();
+    loadFeed(1);
+  }
+
+  async function doLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    location.reload();
+  }
+
+  // ── USERS ─────────────────────────────────────────────────────────────────
+
+  async function loadUsers() {
+    const res = await fetch("/api/users");
+    const users = await res.json();
+    const sel = document.getElementById("recipient-select");
+    sel.innerHTML = '<option value="">— Select a colleague —</option>';
+    users.forEach(u => {
+      sel.innerHTML += `<option value="${u.id}">${u.username}</option>`;
+    });
+  }
+
+  // ── KUDOS FORM ────────────────────────────────────────────────────────────
+
+  function updateCharCount() {
+    const len = document.getElementById("message-input").value.length;
+    const el = document.getElementById("char-count");
+    el.textContent = `${len} / 500`;
+    el.className = "char-count" + (len >= 490 ? " over" : "");
+  }
+
+  async function submitKudos() {
+    const recipient_id = parseInt(document.getElementById("recipient-select").value);
+    const message = document.getElementById("message-input").value.trim();
+    const alertEl = document.getElementById("app-alert");
+
+    if (!recipient_id || !message) {
+      alertEl.innerHTML = '<div class="alert error">Please select a recipient and write a message.</div>';
+      return;
+    }
+
+    const res = await fetch("/api/kudos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recipient_id, message })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      alertEl.innerHTML = `<div class="alert error">${data.error}</div>`;
+      return;
+    }
+
+    alertEl.innerHTML = `<div class="alert success">Kudos sent to ${data.recipient}! 🎉</div>`;
+    document.getElementById("message-input").value = "";
+    document.getElementById("recipient-select").value = "";
+    updateCharCount();
+    loadFeed(1);
+    setTimeout(() => alertEl.innerHTML = "", 4000);
+  }
+
+  // ── FEED ──────────────────────────────────────────────────────────────────
+
+  async function loadFeed(page) {
+    currentPage = page;
+    const res = await fetch(`/api/kudos?page=${page}`);
+    const data = await res.json();
+
+    const container = document.getElementById("feed-container");
+    if (!data.kudos.length) {
+      container.innerHTML = "<p style='color:#a0aec0;text-align:center;padding:20px'>No kudos yet — be the first!</p>";
+      return;
+    }
+
+    container.innerHTML = data.kudos.map(k => `
+      <div class="kudos-card">
+        <div class="header">
+          <div class="names">
+            <span class="emoji">👏</span>
+            <span>${k.sender}</span> → <span>${k.recipient}</span>
+          </div>
+          <div class="time">${timeAgo(k.created_at)}</div>
+        </div>
+        <div class="message">${escapeHtml(k.message)}</div>
+      </div>
+    `).join("");
+
+    // Pagination
+    const pages = document.getElementById("pagination");
+    pages.innerHTML = "";
+    for (let i = 1; i <= data.pages; i++) {
+      pages.innerHTML += `<button class="${i === page ? 'active' : ''}" onclick="loadFeed(${i})">${i}</button>`;
+    }
+  }
+
+  // ── UTILS ─────────────────────────────────────────────────────────────────
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+
+  function timeAgo(dateStr) {
+    const diff = Math.floor((Date.now() - new Date(dateStr + "Z")) / 1000);
+    if (diff < 60) return "just now";
+    if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+    return `${Math.floor(diff/86400)}d ago`;
+  }
+
+  // Enter key on login
+  document.addEventListener("keydown", e => {
+    if (e.key === "Enter" && document.getElementById("login-screen").style.display !== "none") doLogin();
+  });
+</script>
+</body>
+</html>
